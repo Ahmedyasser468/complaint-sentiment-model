@@ -53,7 +53,7 @@ def _start_backend():
                 env[key] = str(st.secrets[key])
         except Exception:
             pass
-    env.setdefault("URGENCY_MODE", "rule")          # keeps memory low (Community Cloud ~2.7 GB)
+    env.setdefault("URGENCY_MODE", "zero-shot")          # keeps memory low (Community Cloud ~2.7 GB)
     env.setdefault("DATABASE_URL", "sqlite:////tmp/complaints.db")
     env.setdefault("UPLOAD_DIR", "/tmp/uploads")
 
