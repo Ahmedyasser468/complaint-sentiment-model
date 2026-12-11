@@ -44,10 +44,24 @@ def _download_model(repo: str) -> None:
     snapshot_download(repo_id=repo, local_dir=target)
 
 
+def _download_rag_embeddings(repo: str) -> None:
+    """The .npy is ~41 MB (too big for GitHub's web upload), so it lives next to the model on Hugging Face."""
+    target = os.path.join(BACKEND_DIR, "ml_models", "rag_data")
+    if os.path.isfile(os.path.join(target, "bge_m3_embeddings.npy")) or os.environ.get("SKIP_MODEL_DOWNLOAD"):
+        return
+    try:
+        from huggingface_hub import hf_hub_download
+
+        os.makedirs(target, exist_ok=True)
+        hf_hub_download(repo_id=repo, filename="bge_m3_embeddings.npy", local_dir=target)
+    except Exception as exc:  # RAG simply stays in mock mode
+        print("RAG embeddings not downloaded:", exc, flush=True)
+
+
 @st.cache_resource(show_spinner="Starting the backend. The first start takes a few minutes...")
 def _start_backend():
     env = os.environ.copy()
-    for key in ("GROQ_API_KEY", "URGENCY_MODE", "SENTIMENT_REPO"):
+    for key in ("GROQ_API_KEY", "URGENCY_MODE", "SENTIMENT_REPO", "RAG_DISABLE"):
         try:
             if key in st.secrets:
                 env[key] = str(st.secrets[key])
@@ -57,7 +71,10 @@ def _start_backend():
     env.setdefault("DATABASE_URL", "sqlite:////tmp/complaints.db")
     env.setdefault("UPLOAD_DIR", "/tmp/uploads")
 
-    _download_model(env.get("SENTIMENT_REPO") or DEFAULT_MODEL_REPO)
+    repo = env.get("SENTIMENT_REPO") or DEFAULT_MODEL_REPO
+    _download_model(repo)
+    if not env.get("RAG_DISABLE"):          # set RAG_DISABLE = "1" in Secrets to keep RAG as mock (saves RAM)
+        _download_rag_embeddings(repo)
 
     proc = None
     if not _healthy():
